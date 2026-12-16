@@ -1,19 +1,18 @@
-import { cacheLife } from "next/cache"
+import { cacheLife } from "next/cache";
+import { getPokemonList, PokemonSummary } from "./lib/pokeapi";
+import PokemonCard from "./components/PokemonCard";
 
 export default async function Page() {
-  "use cache"
-  
-  const res = await fetch("https://pokeapi.co/api/v2/pokemon?limit=20")
-  const data = await res.json()
+  const data = await getPokemonList(25, 0);
 
   return (
     <main>
-      <h1>Pokédex</h1>
-      <ul>
-        {data.results.map((p: { name: string }) => (
-          <li key={p.name}>{p.name}</li>
+      <h1 className="p-6">Pokédex</h1>
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 p-6">
+        {data.map((pokemon: PokemonSummary) => (
+          <PokemonCard key={pokemon.id} pokemon={pokemon} />
         ))}
-      </ul>
+      </div>
     </main>
-  )
-}
+  );
+};
