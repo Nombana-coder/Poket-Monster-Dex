@@ -11,12 +11,18 @@ export default function PokemonCard({ pokemon }: { pokemon: PokemonSummary }) {
             <p className="text-sm opacity-60">
                 #{pokemon.id.toString().padStart(3, "0")}
             </p>
-            <Image
-                src={pokemon.sprite}
-                alt={pokemon.name}
-                width={160}
-                height={160}
-            />
+            {pokemon.sprite ? (
+                <Image
+                    src={pokemon.sprite}
+                    alt={pokemon.name}
+                    width={160}
+                    height={160}
+                />
+            ) : (
+                <div className="flex h-40 w-40 items-center justify-center text-xs opacity-60">
+                    No image
+                </div>
+            )}
             <h2 className="text-lg font-semibold capitalize">{pokemon.name}</h2>
             <div className="flex gap-2 mt-2">
                 {pokemon.types.map((type) => (

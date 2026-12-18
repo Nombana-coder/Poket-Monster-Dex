@@ -1,50 +1,195 @@
 "use client"
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PokemonCard from "../components/PokemonCard";
-import { loadMorePokemon } from "../actions";
+import { searchPokemonAction } from "../actions";
 import type { PokemonSummary } from "../lib/pokeapi";
+import {
+  EMPTY_FILTERS,
+  POKEMON_TYPES,
+  parseDexRange,
+  type PokemonFilters,
+} from "../lib/filters";
 
 export default function PokemonList({
   initialPokemon,
-  totalPages,
+  initialTotal,
+  initialHasMore,
 }: {
   initialPokemon: PokemonSummary[]
-  totalPages: number
+  initialTotal: number
+  initialHasMore: boolean
 }) {
+  const [filters, setFilters] = useState<PokemonFilters>(EMPTY_FILTERS);
   const [pokemon, setPokemon] = useState(initialPokemon);
+  const [total, setTotal] = useState(initialTotal);
+  const [hasMore, setHasMore] = useState(initialHasMore);
   const [page, setPage] = useState(1);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [hasError, setHasError] = useState(false);
 
-  const hasMore = page < totalPages;
+  const requestId = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, []);
+
+  const hasActiveFilters =
+    filters.name !== "" || filters.types.length > 0 || filters.dex !== "";
+  const dexInvalid = filters.dex.trim() !== "" && parseDexRange(filters.dex) === null;
+
+  async function runSearch(next: PokemonFilters) {
+    const id = ++requestId.current;
+    setHasError(false);
+    try {
+      const result = await searchPokemonAction(next, 1);
+      if (id !== requestId.current) return;
+      setPokemon(result.pokemon);
+      setTotal(result.total);
+      setHasMore(result.hasMore);
+      setPage(1);
+    } catch {
+      if (id === requestId.current) setHasError(true);
+    } finally {
+      if (id === requestId.current) setIsSearching(false);
+    }
+  }
+
+  function updateFilters(patch: Partial<PokemonFilters>, delay = 300) {
+    const next = { ...filters, ...patch };
+    setFilters(next);
+    setIsSearching(true);
+
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => runSearch(next), delay);
+  }
+
+  function toggleType(type: string) {
+    const types = filters.types.includes(type)
+      ? filters.types.filter((t) => t !== type)
+      : [...filters.types, type];
+    updateFilters({ types }, 0);
+  }
 
   async function handleLoadMore() {
-    setIsLoading(true)
+    const id = requestId.current;
+    setIsLoadingMore(true);
+    setHasError(false);
     try {
-      const next = await loadMorePokemon(page + 1)
-      setPokemon((prev) => [...prev, ...next.pokemon])
-      setPage((p) => p + 1)
+      const next = await searchPokemonAction(filters, page + 1);
+      if (id !== requestId.current) return;
+      setPokemon((prev) => [...prev, ...next.pokemon]);
+      setHasMore(next.hasMore);
+      setPage((p) => p + 1);
+    } catch {
+      setHasError(true);
     } finally {
-      setIsLoading(false)
-    };
-  };
+      setIsLoadingMore(false);
+    }
+  }
 
   return (
     <>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {pokemon.map((p) => (
-          <PokemonCard key={p.id} pokemon={p} />
-        ))}
-      </div>
+      <section className="mb-6 space-y-4" aria-label="Filters">
+        <div className="flex flex-wrap gap-4">
+          <label className="flex flex-col gap-1 text-sm">
+            Name
+            <input
+              type="search"
+              value={filters.name}
+              onChange={(e) => updateFilters({ name: e.target.value })}
+              placeholder="e.g. char"
+              className="rounded-lg border bg-transparent px-3 py-2"
+            />
+          </label>
 
-      {hasMore && (
-        <div className="flex justify-center mt-8">
+          <label className="flex flex-col gap-1 text-sm">
+            Dex number
+            <input
+              type="text"
+              value={filters.dex}
+              onChange={(e) => updateFilters({ dex: e.target.value })}
+              placeholder="25 or 1-151"
+              aria-invalid={dexInvalid}
+              className={`rounded-lg border bg-transparent px-3 py-2 ${
+                dexInvalid ? "border-red-500" : ""
+              }`}
+            />
+            {dexInvalid && (
+              <span className="text-xs text-red-500">
+                Use a number (25) or a range (1-151)
+              </span>
+            )}
+          </label>
+        </div>
+
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Types">
+          {POKEMON_TYPES.map((type) => {
+            const active = filters.types.includes(type);
+            return (
+              <button
+                key={type}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleType(type)}
+                className={`rounded-full border px-3 py-1 text-sm capitalize transition ${
+                  active ? "bg-gray-500/30 font-semibold" : "hover:bg-gray-500/10"
+                }`}
+              >
+                {type}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-4 text-sm">
+          <span aria-live="polite">
+            {isSearching ? "Searching..." : `${total} Pokémon`}
+          </span>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={() => updateFilters(EMPTY_FILTERS, 0)}
+              className="underline"
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+      </section>
+
+      {hasError && (
+        <p className="mb-4 text-sm text-red-500">
+          Something went wrong while loading Pokémon. Please try again.
+        </p>
+      )}
+
+      {pokemon.length === 0 && !isSearching ? (
+        <p className="py-12 text-center opacity-60">No Pokémon match these filters.</p>
+      ) : (
+        <div
+          className={`grid grid-cols-2 gap-4 transition-opacity md:grid-cols-4 ${
+            isSearching ? "opacity-50" : ""
+          }`}
+        >
+          {pokemon.map((p) => (
+            <PokemonCard key={p.id} pokemon={p} />
+          ))}
+        </div>
+      )}
+
+      {hasMore && !isSearching && (
+        <div className="mt-8 flex justify-center">
           <button
             onClick={handleLoadMore}
-            disabled={isLoading}
-            className="rounded-full border px-6 py-2 hover:shadow-lg transition disabled:opacity-50"
+            disabled={isLoadingMore}
+            className="rounded-full border px-6 py-2 transition hover:shadow-lg disabled:opacity-50"
           >
-            {isLoading ? "Loading..." : "Load more"}
+            {isLoadingMore ? "Loading..." : "Load more"}
           </button>
         </div>
       )}
