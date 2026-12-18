@@ -11,8 +11,8 @@ function Stage({ node, currentId }: { node: EvolutionNode; currentId: number }) 
   return (
     <Link
       href={`/pokemon/${node.id}`}
-      className={`flex w-28 shrink-0 flex-col items-center rounded-xl border p-2 text-center transition hover:shadow-lg ${
-        isCurrent ? "border-2 border-blue-500" : ""
+      className={`group flex w-28 shrink-0 flex-col items-center p-2 text-center transition-colors ${
+        isCurrent ? "bg-accent text-white" : "bg-ink/5 hover:bg-ink/10"
       }`}
     >
       <Image
@@ -20,17 +20,19 @@ function Stage({ node, currentId }: { node: EvolutionNode; currentId: number }) 
         alt={node.name}
         width={96}
         height={96}
+        className="transition-transform duration-300 group-hover:scale-105"
       />
-      <span className="text-xs opacity-60">
+      <span className={`text-xs ${isCurrent ? "text-white/80" : "text-ink/50"}`}>
         #{node.id.toString().padStart(3, "0")}
       </span>
-      <span className="text-sm font-semibold capitalize">
+      <span className="text-sm font-bold capitalize">
         {node.name.replace(/-/g, " ")}
       </span>
     </Link>
   );
 }
 
+// A stage, followed by each of its evolutions (several when the tree branches, like Eevee).
 function Branch({ node, currentId }: { node: EvolutionNode; currentId: number }) {
   return (
     <div className="flex items-center gap-3">
@@ -40,8 +42,10 @@ function Branch({ node, currentId }: { node: EvolutionNode; currentId: number })
         <div className="flex flex-col gap-3">
           {node.children.map((child) => (
             <div key={child.id} className="flex items-center gap-3">
-              <div className="flex w-28 shrink-0 flex-col items-center text-center text-xs opacity-70">
-                <span aria-hidden="true">→</span>
+              <div className="flex w-28 shrink-0 flex-col items-center text-center text-xs text-ink/60">
+                <span aria-hidden="true" className="text-lg font-bold text-accent">
+                  →
+                </span>
                 <span>{child.condition || "Evolves"}</span>
               </div>
               <Branch node={child} currentId={currentId} />
@@ -63,7 +67,7 @@ export default async function EvolutionChain({
   const root = await getEvolutionChain(chainId);
 
   if (root.children.length === 0) {
-    return <p className="text-sm opacity-60">This Pokémon does not evolve.</p>;
+    return <p className="text-sm text-ink/50">This Pokémon does not evolve.</p>;
   }
 
   return (
