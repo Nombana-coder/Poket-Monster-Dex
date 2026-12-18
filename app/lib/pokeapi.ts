@@ -1,3 +1,5 @@
+export const PAGE_SIZE = 25;
+
 export type PokemonSummary = {
     id: number;
     name: string;
@@ -5,10 +7,11 @@ export type PokemonSummary = {
     sprite: string;
 };
 
-export async function getPokemonList(limit = 20, offset = 0) {
+export async function getPage(page: number) {
     "use cache"
 
-    const res = await fetch(`https://pokeapi.co/api/v2/pokemon?limit=${limit}&offset=${offset}`);
+    const offset = (page - 1) * PAGE_SIZE;
+    const res = await fetch(`https://pokeapi.co/api/v2/pokemon?limit=${PAGE_SIZE}&offset=${offset}`);
     const list = await res.json();
     const pokemon: PokemonSummary[] = await Promise.all(
         list.results.map(async (p: { name: string; url: string }) => {
@@ -23,5 +26,5 @@ export async function getPokemonList(limit = 20, offset = 0) {
         })
     );
 
-    return pokemon;
+    return {pokemon, totalPages: Math.ceil(list.count / PAGE_SIZE)};
 }
