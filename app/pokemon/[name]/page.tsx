@@ -3,6 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPokemonDetail } from "../../lib/pokemon-detail";
+import TypeMatchups from "../../components/TypeMatchups";
+import EvolutionChain from "../../components/EvolutionChain";
 
 const STAT_LABELS: Record<string, string> = {
   hp: "HP",
@@ -13,7 +15,6 @@ const STAT_LABELS: Record<string, string> = {
   speed: "Speed",
 };
 
-// Highest possible base stat, used to size the bars.
 const MAX_STAT = 255;
 
 async function PokemonDetailView({ params }: { params: Promise<{ name: string }> }) {
@@ -119,6 +120,31 @@ async function PokemonDetailView({ params }: { params: Promise<{ name: string }>
             </span>
           </li>
         </ul>
+      </section>
+
+      <section className="mt-8" aria-labelledby="matchups-title">
+        <h2 id="matchups-title" className="mb-3 text-xl font-semibold">
+          Type matchups
+        </h2>
+        <Suspense fallback={<p className="text-sm opacity-60">Loading matchups...</p>}>
+          <TypeMatchups types={pokemon.types} />
+        </Suspense>
+      </section>
+
+      <section className="mt-8" aria-labelledby="evolution-title">
+        <h2 id="evolution-title" className="mb-3 text-xl font-semibold">
+          Evolutions
+        </h2>
+        {pokemon.evolutionChainId ? (
+          <Suspense fallback={<p className="text-sm opacity-60">Loading evolutions...</p>}>
+            <EvolutionChain
+              chainId={pokemon.evolutionChainId}
+              currentId={pokemon.id}
+            />
+          </Suspense>
+        ) : (
+          <p className="text-sm opacity-60">No evolution data available.</p>
+        )}
       </section>
     </article>
   );
