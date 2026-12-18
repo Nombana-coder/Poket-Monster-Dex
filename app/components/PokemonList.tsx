@@ -11,6 +11,10 @@ import {
   type PokemonFilters,
 } from "../lib/filters";
 
+const LABEL = "text-xs font-semibold uppercase tracking-wider text-ink/60";
+const INPUT =
+  "bg-ink/5 px-3 py-2 text-sm text-ink transition-shadow placeholder:text-ink/40 focus:outline-none focus:shadow-[inset_0_-2px_0_var(--accent)]";
+
 export default function PokemonList({
   initialPokemon,
   initialTotal,
@@ -29,6 +33,7 @@ export default function PokemonList({
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasError, setHasError] = useState(false);
 
+  // Used to ignore answers of outdated requests (e.g. the user kept typing).
   const requestId = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -59,6 +64,7 @@ export default function PokemonList({
     }
   }
 
+  // Updates the inputs right away, runs the search after `delay` ms.
   function updateFilters(patch: Partial<PokemonFilters>, delay = 300) {
     const next = { ...filters, ...patch };
     setFilters(next);
@@ -94,20 +100,20 @@ export default function PokemonList({
 
   return (
     <>
-      <section className="mb-6 space-y-4" aria-label="Filters">
+      <section className="mb-8 space-y-5 bg-surface p-4 sm:p-6" aria-label="Filters">
         <div className="flex flex-wrap gap-4">
-          <label className="flex flex-col gap-1 text-sm">
+          <label className={`flex flex-col gap-1.5 ${LABEL}`}>
             Name
             <input
               type="search"
               value={filters.name}
               onChange={(e) => updateFilters({ name: e.target.value })}
               placeholder="e.g. char"
-              className="rounded-lg border bg-transparent px-3 py-2"
+              className={`${INPUT} font-normal normal-case tracking-normal`}
             />
           </label>
 
-          <label className="flex flex-col gap-1 text-sm">
+          <label className={`flex flex-col gap-1.5 ${LABEL}`}>
             Dex number
             <input
               type="text"
@@ -115,12 +121,12 @@ export default function PokemonList({
               onChange={(e) => updateFilters({ dex: e.target.value })}
               placeholder="25 or 1-151"
               aria-invalid={dexInvalid}
-              className={`rounded-lg border bg-transparent px-3 py-2 ${
-                dexInvalid ? "border-red-500" : ""
+              className={`${INPUT} font-normal normal-case tracking-normal ${
+                dexInvalid ? "shadow-[inset_0_-2px_0_var(--accent)]" : ""
               }`}
             />
             {dexInvalid && (
-              <span className="text-xs text-red-500">
+              <span className="text-xs font-normal normal-case tracking-normal text-accent">
                 Use a number (25) or a range (1-151)
               </span>
             )}
@@ -136,8 +142,10 @@ export default function PokemonList({
                 type="button"
                 aria-pressed={active}
                 onClick={() => toggleType(type)}
-                className={`rounded-full border px-3 py-1 text-sm capitalize transition ${
-                  active ? "bg-gray-500/30 font-semibold" : "hover:bg-gray-500/10"
+                className={`px-3 py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors ${
+                  active
+                    ? "bg-accent text-white"
+                    : "bg-ink/5 hover:bg-ink/10"
                 }`}
               >
                 {type}
@@ -147,14 +155,14 @@ export default function PokemonList({
         </div>
 
         <div className="flex items-center gap-4 text-sm">
-          <span aria-live="polite">
+          <span className="text-ink/60" aria-live="polite">
             {isSearching ? "Searching..." : `${total} Pokémon`}
           </span>
           {hasActiveFilters && (
             <button
               type="button"
               onClick={() => updateFilters(EMPTY_FILTERS, 0)}
-              className="underline"
+              className="font-semibold text-accent transition-opacity hover:opacity-70"
             >
               Clear filters
             </button>
@@ -163,31 +171,37 @@ export default function PokemonList({
       </section>
 
       {hasError && (
-        <p className="mb-4 text-sm text-red-500">
+        <p className="mb-4 text-sm text-accent">
           Something went wrong while loading Pokémon. Please try again.
         </p>
       )}
 
       {pokemon.length === 0 && !isSearching ? (
-        <p className="py-12 text-center opacity-60">No Pokémon match these filters.</p>
+        <p className="py-16 text-center text-ink/50">No Pokémon match these filters.</p>
       ) : (
         <div
-          className={`grid grid-cols-2 gap-4 transition-opacity md:grid-cols-4 ${
+          className={`grid grid-cols-2 gap-3 transition-opacity duration-200 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 ${
             isSearching ? "opacity-50" : ""
           }`}
         >
-          {pokemon.map((p) => (
-            <PokemonCard key={p.id} pokemon={p} />
+          {pokemon.map((p, i) => (
+            <div
+              key={p.id}
+              className="animate-rise h-full"
+              style={{ animationDelay: `${(i % 12) * 30}ms` }}
+            >
+              <PokemonCard pokemon={p} />
+            </div>
           ))}
         </div>
       )}
 
       {hasMore && !isSearching && (
-        <div className="mt-8 flex justify-center">
+        <div className="mt-10 flex justify-center">
           <button
             onClick={handleLoadMore}
             disabled={isLoadingMore}
-            className="rounded-full border px-6 py-2 transition hover:shadow-lg disabled:opacity-50"
+            className="bg-accent px-10 py-3 text-sm font-semibold uppercase tracking-wide text-white transition hover:brightness-90 disabled:opacity-50"
           >
             {isLoadingMore ? "Loading..." : "Load more"}
           </button>
